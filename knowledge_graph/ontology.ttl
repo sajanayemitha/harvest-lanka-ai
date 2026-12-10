@@ -1,0 +1,31 @@
+@prefix hl: <http://example.org/harvestlanka#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+hl:PaddyCrop a owl:Class ; rdfs:label "PaddyCrop" .
+hl:PaddyVariety a owl:Class ; rdfs:label "PaddyVariety" .
+hl:CultivationStage a owl:Class ; rdfs:label "CultivationStage" .
+hl:Fertiliser a owl:Class ; rdfs:label "Fertiliser" .
+hl:FertiliserRecommendation a owl:Class ; rdfs:label "FertiliserRecommendation" .
+hl:Field a owl:Class ; rdfs:label "Field" .
+hl:CultivationCondition a owl:Class ; rdfs:label "CultivationCondition" .
+hl:Pest a owl:Class ; rdfs:label "Pest" .
+hl:Disease a owl:Class ; rdfs:label "Disease" .
+hl:Symptom a owl:Class ; rdfs:label "Symptom" .
+hl:ManagementPractice a owl:Class ; rdfs:label "ManagementPractice" .
+hl:WeatherCondition a owl:Class ; rdfs:label "WeatherCondition" .
+hl:Location a owl:Class ; rdfs:label "Location" .
+hl:AgriculturalSource a owl:Class ; rdfs:label "AgriculturalSource" .
+
+hl:hasVariety a owl:ObjectProperty ; rdfs:label "hasVariety" .
+hl:hasCultivationStage a owl:ObjectProperty ; rdfs:label "hasCultivationStage" .
+hl:hasCondition a owl:ObjectProperty ; rdfs:label "hasCondition" .
+hl:hasFertiliserRecommendation a owl:ObjectProperty ; rdfs:label "hasFertiliserRecommendation" .
+hl:appliesToStage a owl:ObjectProperty ; rdfs:label "appliesToStage" .
+hl:appliesToField a owl:ObjectProperty ; rdfs:label "appliesToField" .
+hl:hasSymptom a owl:ObjectProperty ; rdfs:label "hasSymptom" .
+hl:mayIndicate a owl:ObjectProperty ; rdfs:label "mayIndicate" .
+hl:managedBy a owl:ObjectProperty ; rdfs:label "managedBy" .
+hl:affectsCultivation a owl:ObjectProperty ; rdfs:label "affectsCultivation" .
+hl:appliesToLocation a owl:ObjectProperty ; rdfs:label "appliesToLocation" .
+hl:supportedBy a owl:ObjectProperty ; rdfs:label "supportedBy" .

@@ -1,0 +1,23 @@
+from ingestion.ingest import clean_text, chunk_text, build_chunks
+
+def test_clean_removes_page_numbers_and_joins_hyphens():
+    out = clean_text("fertil-\niser rate\n12\n\nnext   line")
+    assert "fertiliser rate" in out and "\n12\n" not in out
+
+def test_chunk_overlap_and_size():
+    text = "word " * 500
+    chunks = chunk_text(text, size=200, overlap=40)
+    assert len(chunks) > 5 and all(len(c) <= 200 for c in chunks)
+
+def test_chunk_bad_settings():
+    import pytest
+    with pytest.raises(ValueError):
+        chunk_text("abc", size=10, overlap=10)
+
+def test_html_ingestion_keeps_metadata(tmp_path):
+    d = tmp_path / "pests"; d.mkdir()
+    (d / "sample.html").write_text("<html><body><script>x()</script><p>Sample synthetic text about paddy pests.</p></body></html>")
+    chunks = list(build_chunks(tmp_path, 800, 100))
+    assert chunks and chunks[0]["category"] == "pests"
+    assert chunks[0]["source"] == "sample.html" and chunks[0]["page"] == 1 and chunks[0]["date"]
+    assert "x()" not in chunks[0]["text"]

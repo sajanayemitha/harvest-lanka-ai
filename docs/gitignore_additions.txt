@@ -1,0 +1,16 @@
+# APPEND these lines to the existing .gitignore (do not replace it; yours already ignores .env and .venv)
+.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.vscode/
+# processed data and indexes can be rebuilt with the scripts
+data/processed/*
+!data/processed/.gitkeep
+# raw documents: only commit if the licence allows redistribution
+data/raw/*
+!data/raw/.gitkeep
+*.sqlite
+*.db
+traces/
