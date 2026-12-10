@@ -1,0 +1,6 @@
+id,category,question,expected_answer,relevant_sources,notes
+1,normal,,,,
+2,multi_hop,,,,
+3,not_answerable,,,,
+4,tool_task,,,,
+5,follow_up,,,,

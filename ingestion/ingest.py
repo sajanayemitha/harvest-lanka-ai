@@ -1,0 +1,109 @@
+"""Step 2 - Ingestion: read PDF/HTML from data/raw, clean, chunk, write chunks.jsonl.
+
+Run:  python -m ingestion.ingest
+Put files in data/raw/<category>/ (e.g. data/raw/fertiliser/xyz.pdf). The folder name
+becomes the chunk's `category` (usable as a metadata filter).
+Optional: data/raw/source_register.csv with columns file_name,date_collected.
+"""
+import argparse, csv, json, re
+from datetime import date
+from pathlib import Path
+import config
+
+
+def clean_text(text: str) -> str:
+    text = text.replace("\u00ad", "")                 # soft hyphen
+    text = re.sub(r"-\n(\w)", r"\1", text)            # re-join hyphenated line breaks
+    lines = [l.strip() for l in text.splitlines()]
+    lines = [l for l in lines if l and not re.fullmatch(r"\d{1,4}", l)]  # drop bare page numbers
+    return re.sub(r"[ \t]+", " ", "\n".join(lines)).strip()
+
+
+def chunk_text(text: str, size: int = 800, overlap: int = 150):
+    """Sliding window over characters; tries to cut at whitespace."""
+    if size <= overlap:
+        raise ValueError("chunk size must be larger than overlap")
+    chunks, start, n = [], 0, len(text)
+    while start < n:
+        end = min(start + size, n)
+        if end < n:
+            cut = text.rfind(" ", start + size // 2, end)
+            if cut != -1:
+                end = cut
+        piece = text[start:end].strip()
+        if piece:
+            chunks.append(piece)
+        if end >= n:
+            break
+        start = max(end - overlap, start + 1)
+    return chunks
+
+
+def read_pdf(path: Path):
+    from pypdf import PdfReader
+    for i, page in enumerate(PdfReader(str(path)).pages, start=1):
+        yield i, page.extract_text() or ""
+
+
+def read_html(path: Path):
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
+    for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+        tag.decompose()
+    yield 1, soup.get_text("\n")
+
+
+def load_register_dates(raw_dir: Path) -> dict:
+    reg = raw_dir / "source_register.csv"
+    out = {}
+    if reg.exists():
+        with open(reg, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row.get("file_name"):
+                    out[row["file_name"]] = row.get("date_collected", "")
+    return out
+
+
+def iter_files(raw_dir: Path):
+    for p in sorted(raw_dir.rglob("*")):
+        if p.suffix.lower() in {".pdf", ".html", ".htm"}:
+            yield p
+
+
+def build_chunks(raw_dir: Path, size: int, overlap: int):
+    dates = load_register_dates(raw_dir)
+    for path in iter_files(raw_dir):
+        rel = path.relative_to(raw_dir)
+        category = rel.parts[0] if len(rel.parts) > 1 else "general"
+        collected = dates.get(path.name) or date.fromtimestamp(path.stat().st_mtime).isoformat()
+        reader = read_pdf if path.suffix.lower() == ".pdf" else read_html
+        try:
+            pages = list(reader(path))
+        except Exception as e:  # keep going if one file is broken
+            print(f"WARNING: could not read {path}: {e}")
+            continue
+        for page_no, raw in pages:
+            text = clean_text(raw)
+            for i, piece in enumerate(chunk_text(text, size, overlap)):
+                yield {"chunk_id": f"{path.stem}-p{page_no}-{i}", "text": piece,
+                       "source": path.name, "page": page_no,
+                       "category": category, "date": collected}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--raw", default=str(config.RAW_DIR))
+    ap.add_argument("--out", default=str(config.CHUNKS_PATH))
+    ap.add_argument("--size", type=int, default=config.CHUNK_SIZE)
+    ap.add_argument("--overlap", type=int, default=config.CHUNK_OVERLAP)
+    a = ap.parse_args()
+    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with open(out, "w", encoding="utf-8") as f:
+        for ch in build_chunks(Path(a.raw), a.size, a.overlap):
+            f.write(json.dumps(ch, ensure_ascii=False) + "\n"); n += 1
+    print(f"Wrote {n} chunks to {out}")
+
+
+if __name__ == "__main__":
+    main()
