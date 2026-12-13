@@ -30,3 +30,15 @@ def test_html_table_rows_stay_together(tmp_path):
     text = " ".join(c["text"] for c in build_chunks(tmp_path, 800, 100))
     assert "Soil P | TSP kg" in text
     assert "Low | SYNTHETIC-10" in text
+
+
+def test_html_website_clutter_removed(tmp_path):
+    d = tmp_path / "fertiliser"; d.mkdir()
+    (d / "page.html").write_text(
+        "<p>Address : Bathalagoda</p><p>E- Mail : x@example.lk</p><p>Telephone : 123</p>"
+        "<p>Fax : 456</p><p>Facebook</p><p>\u0dc3\u0dd2</p><p>\u0ba4</p>"
+        "<p>Synthetic text about paddy fertiliser.</p>")
+    text = " ".join(c["text"] for c in build_chunks(tmp_path, 800, 100))
+    assert "Synthetic text about paddy fertiliser." in text
+    for junk in ["Address", "E- Mail", "Telephone", "Fax", "Facebook", "\u0dc3\u0dd2", "\u0ba4"]:
+        assert junk not in text

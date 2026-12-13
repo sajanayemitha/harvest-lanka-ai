@@ -55,6 +55,23 @@ def table_to_text(table) -> str:
     return "\n".join(rows)
 
 
+BOILERPLATE = re.compile(r"^(Address\s*:|E-?\s*Mail\s*:|Telephone\s*:|Fax\s*:|Facebook$)", re.I)
+MENU_SCRIPT = re.compile(r"[\u0B80-\u0BFF\u0D80-\u0DFF\s]+")   # Tamil and Sinhala letters only
+
+
+def remove_boilerplate(text: str) -> str:
+    """Drop website clutter: contact lines and the short Sinhala/Tamil language links."""
+    keep = []
+    for line in text.splitlines():
+        s = line.strip()
+        if BOILERPLATE.match(s):
+            continue
+        if s and len(s) <= 10 and MENU_SCRIPT.fullmatch(s):
+            continue
+        keep.append(line)
+    return "\n".join(keep)
+
+
 def read_html(path: Path):
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
@@ -62,7 +79,7 @@ def read_html(path: Path):
         tag.decompose()
     for table in reversed(soup.find_all("table")):   # inner tables first, then outer
         table.replace_with("\n" + table_to_text(table) + "\n")
-    yield 1, soup.get_text("\n")
+    yield 1, remove_boilerplate(soup.get_text("\n"))
 
 
 def load_register_dates(raw_dir: Path) -> dict:
