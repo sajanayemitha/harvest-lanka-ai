@@ -55,3 +55,13 @@ def test_pdf_table_rows_fill_merged_label_and_join_lines():
     assert out[2] == "Low (SYNTHETIC) | 4 | 25"      # empty first cell repeats the label
     assert out[3] == "Bitter gourd | 6 | 35"         # line break inside a cell removed
     assert len(out) == 4                              # empty row skipped
+
+
+def test_chunks_do_not_split_table_rows_or_words():
+    import re
+    rows = [f"Row{i} SYNTHETIC | {i} | {i * 2}" for i in range(100)]
+    chunks = chunk_text("\n".join(rows), size=200, overlap=40)
+    assert len(chunks) > 5 and all(len(c) <= 200 for c in chunks)
+    for c in chunks:
+        for line in c.splitlines():
+            assert re.fullmatch(r"Row\d+ SYNTHETIC \| \d+ \| \d+", line), line   # every row complete

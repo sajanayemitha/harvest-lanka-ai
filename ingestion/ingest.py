@@ -20,14 +20,18 @@ def clean_text(text: str) -> str:
 
 
 def chunk_text(text: str, size: int = 800, overlap: int = 150):
-    """Sliding window over characters; tries to cut at whitespace."""
+    """Sliding window over characters.
+    Ends a chunk at a line break if possible (so table rows are not split), else at a space.
+    Starts the next chunk at the beginning of a line or word, never in the middle of a word."""
     if size <= overlap:
         raise ValueError("chunk size must be larger than overlap")
     chunks, start, n = [], 0, len(text)
     while start < n:
         end = min(start + size, n)
         if end < n:
-            cut = text.rfind(" ", start + size // 2, end)
+            cut = text.rfind("\n", start + size // 2, end)      # 1st choice: end of a line
+            if cut == -1:
+                cut = text.rfind(" ", start + size // 2, end)   # 2nd choice: end of a word
             if cut != -1:
                 end = cut
         piece = text[start:end].strip()
@@ -35,7 +39,15 @@ def chunk_text(text: str, size: int = 800, overlap: int = 150):
             chunks.append(piece)
         if end >= n:
             break
-        start = max(end - overlap, start + 1)
+        nxt = max(end - overlap, start + 1)
+        if not text[nxt - 1].isspace():                        # we landed inside a line or word
+            nl = text.find("\n", nxt, end)
+            sp = text.find(" ", nxt, end)
+            if nl != -1:
+                nxt = nl + 1                                    # start at the next full line
+            elif sp != -1:
+                nxt = sp + 1                                    # or at the next full word
+        start = nxt
     return chunks
 
 
