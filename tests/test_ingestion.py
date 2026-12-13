@@ -21,3 +21,12 @@ def test_html_ingestion_keeps_metadata(tmp_path):
     assert chunks and chunks[0]["category"] == "pests"
     assert chunks[0]["source"] == "sample.html" and chunks[0]["page"] == 1 and chunks[0]["date"]
     assert "x()" not in chunks[0]["text"]
+
+def test_html_table_rows_stay_together(tmp_path):
+    d = tmp_path / "fertiliser"; d.mkdir()
+    (d / "table.html").write_text(
+        "<table><tr><th>Soil P</th><th>TSP kg</th></tr>"
+        "<tr><td>Low</td><td>SYNTHETIC-10</td></tr></table>")
+    text = " ".join(c["text"] for c in build_chunks(tmp_path, 800, 100))
+    assert "Soil P | TSP kg" in text
+    assert "Low | SYNTHETIC-10" in text

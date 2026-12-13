@@ -45,11 +45,23 @@ def read_pdf(path: Path):
         yield i, page.extract_text() or ""
 
 
+def table_to_text(table) -> str:
+    """Turn an HTML <table> into one line per row: 'cell | cell | cell'."""
+    rows = []
+    for tr in table.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
+        if any(cells):                       # skip completely empty rows
+            rows.append(" | ".join(cells))
+    return "\n".join(rows)
+
+
 def read_html(path: Path):
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
     for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
         tag.decompose()
+    for table in reversed(soup.find_all("table")):   # inner tables first, then outer
+        table.replace_with("\n" + table_to_text(table) + "\n")
     yield 1, soup.get_text("\n")
 
 
