@@ -20,14 +20,18 @@ def clean_text(text: str) -> str:
 
 
 def chunk_text(text: str, size: int = 800, overlap: int = 150):
-    """Sliding window over characters; tries to cut at whitespace."""
+    """Sliding window over characters.
+    Ends a chunk at a line break if possible (so table rows are not split), else at a space.
+    Starts the next chunk at the beginning of a line or word, never in the middle of a word."""
     if size <= overlap:
         raise ValueError("chunk size must be larger than overlap")
     chunks, start, n = [], 0, len(text)
     while start < n:
         end = min(start + size, n)
         if end < n:
-            cut = text.rfind(" ", start + size // 2, end)
+            cut = text.rfind("\n", start + size // 2, end)      # 1st choice: end of a line
+            if cut == -1:
+                cut = text.rfind(" ", start + size // 2, end)   # 2nd choice: end of a word
             if cut != -1:
                 end = cut
         piece = text[start:end].strip()
@@ -35,14 +39,88 @@ def chunk_text(text: str, size: int = 800, overlap: int = 150):
             chunks.append(piece)
         if end >= n:
             break
-        start = max(end - overlap, start + 1)
+        nxt = max(end - overlap, start + 1)
+        if not text[nxt - 1].isspace():                        # we landed inside a line or word
+            nl = text.find("\n", nxt, end)
+            sp = text.find(" ", nxt, end)
+            if nl != -1:
+                nxt = nl + 1                                    # start at the next full line
+            elif sp != -1:
+                nxt = sp + 1                                    # or at the next full word
+        start = nxt
     return chunks
 
 
+def rows_to_text(rows) -> str:
+    """Turn table rows (lists of cells) into 'cell | cell' lines.
+    - line breaks inside a cell become spaces ('Bitter\\ngourd' -> 'Bitter gourd')
+    - an empty first cell repeats the label above it (merged cells in the PDF),
+      so every row still says which soil level it belongs to."""
+    lines, last_label = [], ""
+    for row in rows:
+        cells = [" ".join(str(c or "").split()) for c in row]
+        if not any(cells):
+            continue
+        if cells[0]:
+            last_label = cells[0]
+        else:
+            cells[0] = last_label
+        lines.append(" | ".join(cells))
+    return "\n".join(lines)
+
+
 def read_pdf(path: Path):
-    from pypdf import PdfReader
-    for i, page in enumerate(PdfReader(str(path)).pages, start=1):
-        yield i, page.extract_text() or ""
+    """Read each page with pdfplumber: tables become 'cell | cell' rows, the rest is
+    normal text, kept in reading order. Falls back to pypdf if pdfplumber fails."""
+    try:
+        import pdfplumber
+        with pdfplumber.open(str(path)) as pdf:
+            pages = []
+            for i, page in enumerate(pdf.pages, start=1):
+                tables = sorted(page.find_tables(), key=lambda t: t.bbox[1])  # top to bottom
+                parts, top = [], 0
+                for t in tables:
+                    x0, t_top, x1, t_bottom = t.bbox
+                    if t_top > top:   # text between the previous table and this one
+                        parts.append(page.crop((0, top, page.width, t_top)).extract_text() or "")
+                    parts.append(rows_to_text(t.extract()))
+                    top = t_bottom
+                if top < page.height:  # text below the last table (or the whole page)
+                    parts.append(page.crop((0, top, page.width, page.height)).extract_text() or "")
+                pages.append((i, "\n".join(parts)))
+        yield from pages
+    except Exception as e:
+        print(f"WARNING: pdfplumber failed on {path.name} ({e}); using pypdf instead")
+        from pypdf import PdfReader
+        for i, page in enumerate(PdfReader(str(path)).pages, start=1):
+            yield i, page.extract_text() or ""
+
+
+def table_to_text(table) -> str:
+    """Turn an HTML <table> into one line per row: 'cell | cell | cell'."""
+    rows = []
+    for tr in table.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
+        if any(cells):                       # skip completely empty rows
+            rows.append(" | ".join(cells))
+    return "\n".join(rows)
+
+
+BOILERPLATE = re.compile(r"^(Address\s*:|E-?\s*Mail\s*:|Telephone\s*:|Fax\s*:|Facebook$)", re.I)
+MENU_SCRIPT = re.compile(r"[\u0B80-\u0BFF\u0D80-\u0DFF\s]+")   # Tamil and Sinhala letters only
+
+
+def remove_boilerplate(text: str) -> str:
+    """Drop website clutter: contact lines and the short Sinhala/Tamil language links."""
+    keep = []
+    for line in text.splitlines():
+        s = line.strip()
+        if BOILERPLATE.match(s):
+            continue
+        if s and len(s) <= 10 and MENU_SCRIPT.fullmatch(s):
+            continue
+        keep.append(line)
+    return "\n".join(keep)
 
 
 def read_html(path: Path):
@@ -50,7 +128,9 @@ def read_html(path: Path):
     soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
     for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
         tag.decompose()
-    yield 1, soup.get_text("\n")
+    for table in reversed(soup.find_all("table")):   # inner tables first, then outer
+        table.replace_with("\n" + table_to_text(table) + "\n")
+    yield 1, remove_boilerplate(soup.get_text("\n"))
 
 
 def load_register_dates(raw_dir: Path) -> dict:
