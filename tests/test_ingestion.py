@@ -1,4 +1,4 @@
-from ingestion.ingest import clean_text, chunk_text, build_chunks
+from ingestion.ingest import clean_text, chunk_text, build_chunks, rows_to_text
 
 def test_clean_removes_page_numbers_and_joins_hyphens():
     out = clean_text("fertil-\niser rate\n12\n\nnext   line")
@@ -42,3 +42,16 @@ def test_html_website_clutter_removed(tmp_path):
     assert "Synthetic text about paddy fertiliser." in text
     for junk in ["Address", "E- Mail", "Telephone", "Fax", "Facebook", "\u0dc3\u0dd2", "\u0ba4"]:
         assert junk not in text
+
+
+def test_pdf_table_rows_fill_merged_label_and_join_lines():
+    rows = [["Soil K levels", "Week", "MOP kg/ha"],
+            ["Low (SYNTHETIC)", "2", "0"],
+            [None, "4", "25"],
+            ["", "", ""],
+            ["Bitter\ngourd", "6", "35"]]
+    out = rows_to_text(rows).splitlines()
+    assert out[0] == "Soil K levels | Week | MOP kg/ha"
+    assert out[2] == "Low (SYNTHETIC) | 4 | 25"      # empty first cell repeats the label
+    assert out[3] == "Bitter gourd | 6 | 35"         # line break inside a cell removed
+    assert len(out) == 4                              # empty row skipped

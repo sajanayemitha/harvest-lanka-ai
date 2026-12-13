@@ -39,10 +39,49 @@ def chunk_text(text: str, size: int = 800, overlap: int = 150):
     return chunks
 
 
+def rows_to_text(rows) -> str:
+    """Turn table rows (lists of cells) into 'cell | cell' lines.
+    - line breaks inside a cell become spaces ('Bitter\\ngourd' -> 'Bitter gourd')
+    - an empty first cell repeats the label above it (merged cells in the PDF),
+      so every row still says which soil level it belongs to."""
+    lines, last_label = [], ""
+    for row in rows:
+        cells = [" ".join(str(c or "").split()) for c in row]
+        if not any(cells):
+            continue
+        if cells[0]:
+            last_label = cells[0]
+        else:
+            cells[0] = last_label
+        lines.append(" | ".join(cells))
+    return "\n".join(lines)
+
+
 def read_pdf(path: Path):
-    from pypdf import PdfReader
-    for i, page in enumerate(PdfReader(str(path)).pages, start=1):
-        yield i, page.extract_text() or ""
+    """Read each page with pdfplumber: tables become 'cell | cell' rows, the rest is
+    normal text, kept in reading order. Falls back to pypdf if pdfplumber fails."""
+    try:
+        import pdfplumber
+        with pdfplumber.open(str(path)) as pdf:
+            pages = []
+            for i, page in enumerate(pdf.pages, start=1):
+                tables = sorted(page.find_tables(), key=lambda t: t.bbox[1])  # top to bottom
+                parts, top = [], 0
+                for t in tables:
+                    x0, t_top, x1, t_bottom = t.bbox
+                    if t_top > top:   # text between the previous table and this one
+                        parts.append(page.crop((0, top, page.width, t_top)).extract_text() or "")
+                    parts.append(rows_to_text(t.extract()))
+                    top = t_bottom
+                if top < page.height:  # text below the last table (or the whole page)
+                    parts.append(page.crop((0, top, page.width, page.height)).extract_text() or "")
+                pages.append((i, "\n".join(parts)))
+        yield from pages
+    except Exception as e:
+        print(f"WARNING: pdfplumber failed on {path.name} ({e}); using pypdf instead")
+        from pypdf import PdfReader
+        for i, page in enumerate(PdfReader(str(path)).pages, start=1):
+            yield i, page.extract_text() or ""
 
 
 def table_to_text(table) -> str:
