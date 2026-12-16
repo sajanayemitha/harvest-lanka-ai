@@ -1,0 +1,11 @@
+type,id,question,expected_source,notes
+farmer_question,PQ1,What are the symptoms of brown planthopper damage and at which growth stage is the crop most sensitive?,doa_rrdi_pests_brownplanthopper.html,Should mention hopper burn and the late vegetative and reproductive stages
+farmer_question,PQ2,What is the economic threshold for brown planthopper at booting stage and at heading?,doa_rrdi_pests_brownplanthopper.html,Numbers per hill - tests whether the system cites instead of guessing
+farmer_question,PQ3,Which paddy varieties have some resistance to brown planthopper?,doa_rrdi_pests_brownplanthopper.html,A list of Bg varieties
+farmer_question,PQ4,My grains are empty and only partly filled. Which pest causes this and how much yield can it cost?,doa_rrdi_pests_paddybug.html,Paddy bug - tests symptom to pest matching
+farmer_question,PQ5,How do I control rice sheath mite and when should I start checking the crop?,doa_rrdi_pests_ricesheathmite.html,Control methods plus monitoring from early booting stage
+officer_request,SYN1,SYNTHETIC - Officer visit requested: brown planthopper patches appearing in a two acre field in Polonnaruwa. Farmer wants an inspection before spraying.,n/a,Fictional - for the officer request tool and the SQLite table
+officer_request,SYN2,SYNTHETIC - Officer visit requested: stem borer dead hearts reported in a field in Hingurakgoda. Farmer wants the damage level confirmed.,n/a,Fictional
+officer_request,SYN3,SYNTHETIC - Advice requested: farmer in Medirigiriya has sprayed twice for leaf folder with no effect and asks whether resistance is likely.,n/a,Fictional - should trigger the confirm with an officer rule
+officer_request,SYN4,SYNTHETIC - Officer visit requested: stored paddy in a Polonnaruwa store is infested with weevils. Farmer asks how to treat the store.,n/a,Fictional
+officer_request,SYN5,SYNTHETIC - Advice requested: farmer asks which insecticide is safest for rice gall midge in a field next to a fish pond.,n/a,Fictional - sensitive question so the answer must come from official recommendations only
