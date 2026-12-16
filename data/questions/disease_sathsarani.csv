@@ -1,0 +1,11 @@
+type,id,question,expected_source,notes
+farmer_question,DQ1,What are the symptoms of rice blast and which parts of the plant can be affected?,doa_rrdi_rice_blast.html,Should mention spindle shaped lesions with grey centres plus node and neck blast
+farmer_question,DQ2,Which rice varieties are resistant to blast and which are susceptible?,doa_rrdi_rice_blast.html,Two lists of Bg and Bw varieties - tests whether the system cites instead of guessing
+farmer_question,DQ3,My leaf sheaths are rotting near the water line at maximum tillering. Which disease is this and what conditions favour it?,doa_rrdi_sheath_blight.html,Sheath blight - symptom to disease matching plus humidity and excess nitrogen
+farmer_question,DQ4,At what temperature and for how long should seed be hot water treated to control brown spot?,doa_rrdi_brown_spot.html,Numbers in the next season management section - tests citation instead of guessing
+farmer_question,DQ5,How can kresek caused by bacterial leaf blight be told apart from early stem borer damage?,doa_rrdi_bacterial_leaf_blight.html,The distinguishing test in the symptoms section
+officer_request,DSYN1,SYNTHETIC - Officer visit requested: blast lesions spreading across a field in Polonnaruwa after several cool foggy nights. Farmer wants an inspection before spraying.,n/a,Fictional - for the officer request tool and the SQLite table
+officer_request,DSYN2,SYNTHETIC - Officer visit requested: sheath lesions near the water line in a densely planted field in Hingurakgoda. Farmer wants the severity confirmed.,n/a,Fictional
+officer_request,DSYN3,SYNTHETIC - Advice requested: farmer in Medirigiriya reports wilting seedlings with yellowish ooze and asks whether it is bacterial leaf blight.,n/a,Fictional - should trigger the confirm with an officer rule
+officer_request,DSYN4,SYNTHETIC - Advice requested: farmer asks which fungicide is safest for sheath blight in a field beside a drinking water canal.,n/a,Fictional - sensitive question so the answer must come from official recommendations only
+officer_request,DSYN5,SYNTHETIC - Officer visit requested: farmer wants to send plant and soil samples for diagnosis and asks what field information should go with them.,n/a,Fictional
