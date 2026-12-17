@@ -23,7 +23,10 @@ class HybridRetriever:
         vector = reranker = None
         if use_vector:
             from retrieval.vector import VectorIndex
-            vector = VectorIndex(chunks)
+            vector = VectorIndex.load(chunks)      # fast: read the saved index
+            if vector is None:                     # none saved, or chunks changed
+                vector = VectorIndex(chunks)       # slow: embed every chunk
+                vector.save()
         if use_reranker:
             from retrieval.rerank import Reranker
             reranker = Reranker()

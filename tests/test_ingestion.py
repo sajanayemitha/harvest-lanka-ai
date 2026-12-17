@@ -16,7 +16,7 @@ def test_chunk_bad_settings():
 
 def test_html_ingestion_keeps_metadata(tmp_path):
     d = tmp_path / "pests"; d.mkdir()
-    (d / "sample.html").write_text("<html><body><script>x()</script><p>Sample synthetic text about paddy pests.</p></body></html>")
+    (d / "sample.html").write_text("<html><body><script>x()</script><p>Sample synthetic text about paddy pests.</p></body></html>", encoding="utf-8")
     chunks = list(build_chunks(tmp_path, 800, 100))
     assert chunks and chunks[0]["category"] == "pests"
     assert chunks[0]["source"] == "sample.html" and chunks[0]["page"] == 1 and chunks[0]["date"]
@@ -26,7 +26,7 @@ def test_html_table_rows_stay_together(tmp_path):
     d = tmp_path / "fertiliser"; d.mkdir()
     (d / "table.html").write_text(
         "<table><tr><th>Soil P</th><th>TSP kg</th></tr>"
-        "<tr><td>Low</td><td>SYNTHETIC-10</td></tr></table>")
+        "<tr><td>Low</td><td>SYNTHETIC-10</td></tr></table>", encoding="utf-8")
     text = " ".join(c["text"] for c in build_chunks(tmp_path, 800, 100))
     assert "Soil P | TSP kg" in text
     assert "Low | SYNTHETIC-10" in text
@@ -37,7 +37,7 @@ def test_html_website_clutter_removed(tmp_path):
     (d / "page.html").write_text(
         "<p>Address : Bathalagoda</p><p>E- Mail : x@example.lk</p><p>Telephone : 123</p>"
         "<p>Fax : 456</p><p>Facebook</p><p>\u0dc3\u0dd2</p><p>\u0ba4</p>"
-        "<p>Synthetic text about paddy fertiliser.</p>")
+        "<p>Synthetic text about paddy fertiliser.</p>", encoding="utf-8")
     text = " ".join(c["text"] for c in build_chunks(tmp_path, 800, 100))
     assert "Synthetic text about paddy fertiliser." in text
     for junk in ["Address", "E- Mail", "Telephone", "Fax", "Facebook", "\u0dc3\u0dd2", "\u0ba4"]:
@@ -69,10 +69,10 @@ def test_chunks_do_not_split_table_rows_or_words():
 
 def test_title_from_register_starts_every_chunk(tmp_path):
     d = tmp_path / "fertiliser"; d.mkdir()
-    (d / "page.html").write_text("<p>" + "Synthetic row | 1 | 2\n" * 100 + "</p>")
+    (d / "page.html").write_text("<p>" + "Synthetic row | 1 | 2\n" * 100 + "</p>", encoding="utf-8")
     (tmp_path / "source_register.csv").write_text(
         "file_name,title,date_collected\n"
-        "page.html,SYNTHETIC rainfed dry zone recommendation,2026-12-17\n")
+        "page.html,SYNTHETIC rainfed dry zone recommendation,2026-12-17\n", encoding="utf-8")
     chunks = list(build_chunks(tmp_path, 300, 50))
     assert len(chunks) > 1
     assert all(c["text"].startswith("Title: SYNTHETIC rainfed dry zone recommendation\n") for c in chunks)
@@ -81,7 +81,7 @@ def test_title_from_register_starts_every_chunk(tmp_path):
 
 def test_title_falls_back_to_file_name(tmp_path):
     d = tmp_path / "fertiliser"; d.mkdir()
-    (d / "rrdi_fert_rainfed_izdz.html").write_text("<p>Synthetic table text.</p>")
+    (d / "rrdi_fert_rainfed_izdz.html").write_text("<p>Synthetic table text.</p>", encoding="utf-8")
     chunks = list(build_chunks(tmp_path, 800, 100))
     assert chunks[0]["text"].startswith("Title: rrdi fert rainfed izdz\n")
 
