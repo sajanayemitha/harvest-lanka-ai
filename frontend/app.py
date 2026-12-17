@@ -16,8 +16,9 @@ if st.button("Ask") and q:
         r = requests.post("http://localhost:8000/ask", json=payload, timeout=300)
         data = r.json()
         st.write(data["answer"])
-        st.subheader("Sources")
-        for s in data["sources"]:
-            st.write(f"{s['source']} - page {s['page']}")
+        if data["sources"]:                  # a refusal has no sources
+            st.subheader("Sources")
+            for s in data["sources"]:
+                st.write(f"{s['source']} - page {s['page']}")
     except Exception:
         st.error("Something went wrong. Please try again.")
