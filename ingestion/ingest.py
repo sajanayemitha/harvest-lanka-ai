@@ -3,7 +3,8 @@
 Run:  python -m ingestion.ingest
 Put files in data/raw/<category>/ (e.g. data/raw/fertiliser/xyz.pdf). The folder name
 becomes the chunk's `category` (usable as a metadata filter).
-Optional: data/raw/source_register.csv with columns file_name,date_collected.
+Optional: data/raw/source_register.csv (written by fetch.py) gives each file's title and
+date_collected. The title is put at the start of every chunk.
 """
 import argparse, csv, json, re
 from datetime import date
@@ -69,30 +70,39 @@ def rows_to_text(rows) -> str:
     return "\n".join(lines)
 
 
+def page_text(plumber_page, pypdf_page) -> str:
+    """One PDF page as text.
+    - Page without tables: use pypdf. It reads two-column pages column by column;
+      pdfplumber reads straight across the page and mixes the two columns.
+    - Page with tables: use pdfplumber, so table rows become 'cell | cell' lines.
+      Text above, between and below the tables is kept in reading order."""
+    tables = sorted(plumber_page.find_tables(), key=lambda t: t.bbox[1])  # top to bottom
+    if not tables:
+        return pypdf_page.extract_text() or ""
+    parts, top = [], 0
+    for t in tables:
+        x0, t_top, x1, t_bottom = t.bbox
+        if t_top > top:   # text between the previous table and this one
+            parts.append(plumber_page.crop((0, top, plumber_page.width, t_top)).extract_text() or "")
+        parts.append(rows_to_text(t.extract()))
+        top = t_bottom
+    if top < plumber_page.height:  # text below the last table
+        parts.append(plumber_page.crop((0, top, plumber_page.width, plumber_page.height)).extract_text() or "")
+    return "\n".join(parts)
+
+
 def read_pdf(path: Path):
-    """Read each page with pdfplumber: tables become 'cell | cell' rows, the rest is
-    normal text, kept in reading order. Falls back to pypdf if pdfplumber fails."""
+    """Read a PDF page by page (see page_text). Falls back to pypdf only if pdfplumber fails."""
+    from pypdf import PdfReader
+    reader = PdfReader(str(path))
     try:
         import pdfplumber
         with pdfplumber.open(str(path)) as pdf:
-            pages = []
-            for i, page in enumerate(pdf.pages, start=1):
-                tables = sorted(page.find_tables(), key=lambda t: t.bbox[1])  # top to bottom
-                parts, top = [], 0
-                for t in tables:
-                    x0, t_top, x1, t_bottom = t.bbox
-                    if t_top > top:   # text between the previous table and this one
-                        parts.append(page.crop((0, top, page.width, t_top)).extract_text() or "")
-                    parts.append(rows_to_text(t.extract()))
-                    top = t_bottom
-                if top < page.height:  # text below the last table (or the whole page)
-                    parts.append(page.crop((0, top, page.width, page.height)).extract_text() or "")
-                pages.append((i, "\n".join(parts)))
+            pages = [(i, page_text(p, reader.pages[i - 1])) for i, p in enumerate(pdf.pages, start=1)]
         yield from pages
     except Exception as e:
         print(f"WARNING: pdfplumber failed on {path.name} ({e}); using pypdf instead")
-        from pypdf import PdfReader
-        for i, page in enumerate(PdfReader(str(path)).pages, start=1):
+        for i, page in enumerate(reader.pages, start=1):
             yield i, page.extract_text() or ""
 
 
@@ -133,14 +143,16 @@ def read_html(path: Path):
     yield 1, remove_boilerplate(soup.get_text("\n"))
 
 
-def load_register_dates(raw_dir: Path) -> dict:
+def load_register(raw_dir: Path) -> dict:
+    """Read data/raw/source_register.csv (written by fetch.py) into {file_name: row}.
+    Each row has the document's title and date_collected."""
     reg = raw_dir / "source_register.csv"
     out = {}
     if reg.exists():
         with open(reg, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 if row.get("file_name"):
-                    out[row["file_name"]] = row.get("date_collected", "")
+                    out[row["file_name"]] = row
     return out
 
 
@@ -151,11 +163,14 @@ def iter_files(raw_dir: Path):
 
 
 def build_chunks(raw_dir: Path, size: int, overlap: int):
-    dates = load_register_dates(raw_dir)
+    register = load_register(raw_dir)
     for path in iter_files(raw_dir):
         rel = path.relative_to(raw_dir)
         category = rel.parts[0] if len(rel.parts) > 1 else "general"
-        collected = dates.get(path.name) or date.fromtimestamp(path.stat().st_mtime).isoformat()
+        info = register.get(path.name, {})
+        collected = info.get("date_collected") or date.fromtimestamp(path.stat().st_mtime).isoformat()
+        # Title from the register; if missing, use the file name (underscores -> spaces).
+        title = (info.get("title") or "").strip() or path.stem.replace("_", " ")
         reader = read_pdf if path.suffix.lower() == ".pdf" else read_html
         try:
             pages = list(reader(path))
@@ -165,7 +180,9 @@ def build_chunks(raw_dir: Path, size: int, overlap: int):
         for page_no, raw in pages:
             text = clean_text(raw)
             for i, piece in enumerate(chunk_text(text, size, overlap)):
-                yield {"chunk_id": f"{path.stem}-p{page_no}-{i}", "text": piece,
+                # Title first, so keyword search can find a chunk by what the document is about
+                # (e.g. a table chunk whose rows never say "rainfed" or "dry zone").
+                yield {"chunk_id": f"{path.stem}-p{page_no}-{i}", "text": f"Title: {title}\n{piece}",
                        "source": path.name, "page": page_no,
                        "category": category, "date": collected}
 

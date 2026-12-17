@@ -1,4 +1,4 @@
-from ingestion.ingest import clean_text, chunk_text, build_chunks, rows_to_text
+from ingestion.ingest import clean_text, chunk_text, build_chunks, rows_to_text, page_text
 
 def test_clean_removes_page_numbers_and_joins_hyphens():
     out = clean_text("fertil-\niser rate\n12\n\nnext   line")
@@ -65,3 +65,50 @@ def test_chunks_do_not_split_table_rows_or_words():
     for c in chunks:
         for line in c.splitlines():
             assert re.fullmatch(r"Row\d+ SYNTHETIC \| \d+ \| \d+", line), line   # every row complete
+
+
+def test_title_from_register_starts_every_chunk(tmp_path):
+    d = tmp_path / "fertiliser"; d.mkdir()
+    (d / "page.html").write_text("<p>" + "Synthetic row | 1 | 2\n" * 100 + "</p>")
+    (tmp_path / "source_register.csv").write_text(
+        "file_name,title,date_collected\n"
+        "page.html,SYNTHETIC rainfed dry zone recommendation,2026-12-17\n")
+    chunks = list(build_chunks(tmp_path, 300, 50))
+    assert len(chunks) > 1
+    assert all(c["text"].startswith("Title: SYNTHETIC rainfed dry zone recommendation\n") for c in chunks)
+    assert all(c["date"] == "2026-12-17" for c in chunks)
+
+
+def test_title_falls_back_to_file_name(tmp_path):
+    d = tmp_path / "fertiliser"; d.mkdir()
+    (d / "rrdi_fert_rainfed_izdz.html").write_text("<p>Synthetic table text.</p>")
+    chunks = list(build_chunks(tmp_path, 800, 100))
+    assert chunks[0]["text"].startswith("Title: rrdi fert rainfed izdz\n")
+
+
+class FakeText:                      # stands in for a pypdf page or a cropped pdfplumber area
+    def __init__(self, text): self.text = text
+    def extract_text(self): return self.text
+
+
+class FakeTable:                     # stands in for a pdfplumber table
+    def __init__(self, top, bottom, rows): self.bbox, self.rows = (0, top, 100, bottom), rows
+    def extract(self): return self.rows
+
+
+class FakePlumberPage:               # stands in for a pdfplumber page
+    width, height = 100, 300
+    def __init__(self, tables): self.tables = tables
+    def find_tables(self): return self.tables
+    def crop(self, box): return FakeText("text above" if box[1] == 0 else "text below")
+
+
+def test_page_without_tables_uses_pypdf_column_order():
+    out = page_text(FakePlumberPage([]), FakeText("Left column first. Then right column."))
+    assert out == "Left column first. Then right column."
+
+
+def test_page_with_table_keeps_rows_and_reading_order():
+    table = FakeTable(100, 200, [["Soil K", "MOP"], ["Low (SYNTHETIC)", "25"]])
+    out = page_text(FakePlumberPage([table]), FakeText("pypdf text is not used here")).splitlines()
+    assert out == ["text above", "Soil K | MOP", "Low (SYNTHETIC) | 25", "text below"]
