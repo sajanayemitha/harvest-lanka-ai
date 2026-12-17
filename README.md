@@ -72,9 +72,9 @@ Under development. The repository now contains a starter skeleton; everything li
 
 | Part | State |
 |---|---|
-| Ingestion (PDF/HTML, chunks with source/page/date/category) | starter code, tested on sample files only |
+| Ingestion (PDF/HTML, chunks with source/page/date/category) | runs on all sources in data/sources.csv (5 categories); title in every chunk |
 | BM25, RRF, category filter | starter code with tests |
-| Vector search, cross-encoder, LLM answers | starter code, **not yet run** (needs model downloads and a free Groq key) |
+| Vector search, cross-encoder, LLM answers | run end to end on localhost with Groq; FAISS index saved and reloaded; answers cite [file, p.page]; refusal checked by hand on one question |
 | Fertiliser calculator, officer request (confirmation required), weather tool | starter code; calculator and request tested, weather not run |
 | Knowledge graph | ontology generated; triples not built |
 | LangGraph agent, evaluation set and scripts | not started |
@@ -89,10 +89,12 @@ cp .env.example .env          # add your own free Groq key; never commit .env
 
 ### Run (as each part is completed)
 ```bash
+python -m ingestion.fetch         # download every source in data/sources.csv -> data/raw/<category>/
 python -m ingestion.ingest        # data/raw/<category>/* -> data/processed/chunks.jsonl
-python -m pytest                  # tests that need no model downloads
-uvicorn backend.main:app --reload # backend at http://localhost:8000/docs
-streamlit run frontend/app.py     # interface
+python -m retrieval.try_search    # BM25, vector and hybrid results; first run builds the FAISS index (a few minutes)
+python -m pytest                  # tests that need no model downloads or Groq key
+uvicorn backend.main:app --reload # terminal 1: backend at http://localhost:8000/docs
+streamlit run frontend/app.py     # terminal 2: interface at http://localhost:8501
 ```
 
 ### Folder structure
