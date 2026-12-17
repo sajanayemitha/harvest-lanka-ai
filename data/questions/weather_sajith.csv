@@ -1,0 +1,11 @@
+type,id,question,expected_source,notes
+normal,WEA-01,What weather forecast variables can help a farmer plan irrigation?,openmeteo_forecast_docs.html,Check available weather variables
+normal,WEA-02,How can historical rainfall data support paddy cultivation planning?,openmeteo_historical_docs.html,Check historical weather documentation
+normal,WEA-03,What factors influence the irrigation water needs of rice?,fao_irrigation_water_need_rice.html,Check FAO rice irrigation section
+normal,WEA-04,How do tank irrigation systems support agriculture in Sri Lanka?,fao_sri_lanka_tank_irrigation.html,Check FAO source
+normal,WEA-05,What information is provided by seasonal weather forecasts?,openmeteo_seasonal_docs.html,Check seasonal forecast documentation
+synthetic_officer_request,WEA-S01,"SYNTHETIC: Draft a request for agricultural advice about low rainfall affecting a fictional paddy field.",,Fictional request; user confirmation required
+synthetic_officer_request,WEA-S02,"SYNTHETIC: Draft a request for advice about irrigation water shortages at a fictional farm.",,Fictional request; user confirmation required
+synthetic_officer_request,WEA-S03,"SYNTHETIC: Draft a request for assistance interpreting a seasonal rainfall forecast.",,Fictional request; user confirmation required
+synthetic_officer_request,WEA-S04,"SYNTHETIC: Draft a request for guidance about unusually high rainfall during rice cultivation.",,Fictional request; user confirmation required
+synthetic_officer_request,WEA-S05,"SYNTHETIC: Draft a request for assistance with weather-related crop planning in a fictional village.",,Fictional request; user confirmation required
